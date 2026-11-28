@@ -155,18 +155,25 @@
             var openApp = document.getElementById('openApp');
             var appUrl = frame.getAttribute('data-app-url');
 
+            /* session (token เข้าระบบ) เก็บใน sessionStorage : รีเฟรชแท็บเดิมไม่หลุด แต่ไม่ข้ามแท็บ/ไม่ค้างหลังปิดเบราว์เซอร์
+               เดิมเก็บ localStorage — โดเมน berop528nick.github.io ใช้ร่วมกันทุก repo ของบัญชีนี้
+               หน้าอื่นใต้โดเมนนี้จะอ่าน token ที่ค้างอยู่ได้ตลอด */
             var STORE_KEY = 'dtam:session';
+
+            try {
+                window.localStorage.removeItem(STORE_KEY);
+            } catch (e) { }
 
             function readSession() {
                 try {
-                    var data = JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null');
+                    var data = JSON.parse(window.sessionStorage.getItem(STORE_KEY) || 'null');
 
                     if (!data || !data.token) {
                         return null;
                     }
 
                     if (data.exp && Number(data.exp) < Date.now()) {
-                        window.localStorage.removeItem(STORE_KEY);
+                        window.sessionStorage.removeItem(STORE_KEY);
                         return null;
                     }
 
@@ -179,10 +186,54 @@
             function writeSession(data) {
                 try {
                     if (data && data.token) {
-                        window.localStorage.setItem(STORE_KEY, JSON.stringify(data));
+                        window.sessionStorage.setItem(STORE_KEY, JSON.stringify(data));
                     } else {
-                        window.localStorage.removeItem(STORE_KEY);
+                        window.sessionStorage.removeItem(STORE_KEY);
                     }
+                } catch (e) { }
+            }
+
+            /* บัตรประจำเครื่อง (ดู AppJS) : ใช้แค่ให้เครื่องที่เคยเข้าสำเร็จไม่โดนล็อกตอนมีคนยิงรหัสผิด
+               เข้าระบบเองไม่ได้ จึงเก็บถาวรใน localStorage ได้ (สำรองไว้เผื่อ storage ใน iframe ถูกล้าง) */
+            var DEVICE_KEY = 'dtam:device';
+            var DEVICE_RE = /^d1~[a-z0-9._-]{1,30}~\d{10,16}~[0-9a-f]{64}$/;
+
+            function readDevices() {
+                var out = {};
+
+                try {
+                    var map = JSON.parse(window.localStorage.getItem(DEVICE_KEY) || '{}');
+
+                    if (map && typeof map === 'object') {
+                        Object.keys(map).forEach(function (user) {
+                            var token = map[user];
+
+                            if (typeof token === 'string' && DEVICE_RE.test(token) && token.split('~')[1] === user) {
+                                out[user] = token;
+                            }
+                        });
+                    }
+                } catch (e) { }
+
+                return out;
+            }
+
+            function saveDevice(user, token) {
+                if (typeof token !== 'string' || !DEVICE_RE.test(token) || token.split('~')[1] !== user) {
+                    return;
+                }
+
+                var map = readDevices();
+                delete map[user];
+                map[user] = token;
+
+                var keys = Object.keys(map);
+                while (keys.length > 5) {
+                    delete map[keys.shift()];
+                }
+
+                try {
+                    window.localStorage.setItem(DEVICE_KEY, JSON.stringify(map));
                 } catch (e) { }
             }
 
@@ -207,8 +258,30 @@
                 return url;
             }
 
+            /* รับเฉพาะข้อความจากหน้าเว็บของ Apps Script (โดเมน sandbox ...-script.googleusercontent.com)
+               กันหน้าอื่นส่ง token ปลอมมาเขียนทับ session ที่เก็บไว้ */
+            function fromAppsScript(origin) {
+                return /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(String(origin || ''));
+            }
+
             window.addEventListener('message', function (event) {
                 var data = event.data;
+
+                if (!fromAppsScript(event.origin)) {
+                    return;
+                }
+
+                /* บัตรประจำเครื่อง : เก็บ / ตอบกลับให้หน้า login ใน iframe */
+                if (data && data.dtam === 'device') {
+                    if (data.type === 'save') {
+                        saveDevice(String(data.user || ''), data.device);
+                    } else if (data.type === 'request' && event.source) {
+                        try {
+                            event.source.postMessage({ dtam: 'device', type: 'map', map: readDevices() }, event.origin);
+                        } catch (e) { }
+                    }
+                    return;
+                }
 
                 if (!data || data.dtam !== 'auth') {
                     return;
