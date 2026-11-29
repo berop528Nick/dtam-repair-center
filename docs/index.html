@@ -264,10 +264,30 @@
                 return /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(String(origin || ''));
             }
 
+            /* โดเมน sandbox ด้านบนใช้ร่วมกับ Apps Script ของทุกคนบนโลก
+               จึงต้องเช็กด้วยว่าข้อความมาจากใน iframe ของเราเอง (ไม่ใช่หน้าอื่นที่เปิดหน้านี้ด้วย window.open)
+               ไม่งั้นสคริปต์ของคนอื่นขอบัตรเครื่อง / เขียน session ทับได้ */
+            function fromOurFrame(source) {
+                var w = source;
+                var hops = 0;
+
+                try {
+                    while (w && w !== window && hops < 10) {
+                        if (w === frame.contentWindow) {
+                            return true;
+                        }
+                        w = w.parent;
+                        hops += 1;
+                    }
+                } catch (e) { }
+
+                return false;
+            }
+
             window.addEventListener('message', function (event) {
                 var data = event.data;
 
-                if (!fromAppsScript(event.origin)) {
+                if (!fromAppsScript(event.origin) || !fromOurFrame(event.source)) {
                     return;
                 }
 
@@ -325,7 +345,27 @@
 
             var loaded = false;
 
-            frame.src = refreshLinks();
+            /* ลิงก์ตรงไปหน้าติดตามสถานะ (เช่น ลิงก์ในอีเมลแจ้งงานเสร็จ) : ?page=track&no=RQ2611-ABC123
+               ส่งต่อเข้า iframe — รับเฉพาะเลขที่ใบแจ้งรูปแบบของระบบ */
+            function withDeepLink(url) {
+                try {
+                    var here = new URLSearchParams(window.location.search);
+                    var no = String(here.get('no') || '').trim().toUpperCase();
+
+                    if (here.get('page') !== 'track' || !/^RQ\d{4}-[A-Z0-9]{6}$/.test(no)) {
+                        return url;
+                    }
+
+                    var target = new URL(url);
+                    target.searchParams.set('page', 'track');
+                    target.searchParams.set('no', no);
+                    return target.href;
+                } catch (e) {
+                    return url;
+                }
+            }
+
+            frame.src = withDeepLink(refreshLinks());
 
             function hideSplash() {
                 splash.classList.add('is-hidden');
