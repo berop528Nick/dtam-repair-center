@@ -284,6 +284,58 @@
                 return false;
             }
 
+            /* ---------- ชื่อแท็บ : จำนวนที่ยังไม่อ่าน + กะพริบเมื่อมีของใหม่ตอนอยู่แท็บอื่น ----------
+               ชื่อแท็บที่ผู้ใช้เห็นเป็นของหน้านี้ (เว็บแอปอยู่ใน iframe เปลี่ยนเองไม่ได้)
+               เว็บแอปส่ง dtam:'noti' type:'count' มาทุกครั้งที่ตัวเลขเปลี่ยน */
+            var BASE_TITLE = document.title;
+            var unreadCount = 0;
+            var flashTimer = 0;
+
+            function countTitle() {
+                return (unreadCount > 0 ? '(' + (unreadCount > 99 ? '99+' : unreadCount) + ') ' : '') + BASE_TITLE;
+            }
+
+            function setUnreadTitle(n) {
+                unreadCount = Math.max(0, Math.floor(n));
+                if (!flashTimer) {
+                    document.title = countTitle();
+                }
+            }
+
+            function stopTitleFlash() {
+                if (flashTimer) {
+                    window.clearInterval(flashTimer);
+                    flashTimer = 0;
+                }
+                document.title = countTitle();
+            }
+
+            function startTitleFlash(text) {
+                var alt = '🔔 ' + text.slice(0, 60);
+                var on = false;
+                if (flashTimer) {
+                    window.clearInterval(flashTimer);
+                }
+                document.title = alt;
+                flashTimer = window.setInterval(function () {
+                    /* คลิกเข้า iframe ตรง ๆ อาจไม่มี focus event ที่หน้านี้ : เช็กเองทุกรอบ */
+                    if (!document.hidden && document.hasFocus()) {
+                        stopTitleFlash();
+                        return;
+                    }
+                    on = !on;
+                    document.title = on ? countTitle() : alt;
+                }, 1200);
+            }
+
+            /* กลับมาที่แท็บนี้ = เห็นแล้ว หยุดกะพริบ */
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) {
+                    stopTitleFlash();
+                }
+            });
+            window.addEventListener('focus', stopTitleFlash);
+
             function notiPermState() {
                 if (!('Notification' in window)) {
                     return 'unsupported';
@@ -321,9 +373,19 @@
                     return;
                 }
 
-                if (data.type === 'show' && notiPermState() === 'granted') {
+                if (data.type === 'count') {
+                    setUnreadTitle(Number(data.n) || 0);
+                    return;
+                }
+
+                if (data.type === 'show') {
                     /* ดูหน้านี้อยู่แล้ว = เห็นกล่องเด้งในหน้าเว็บแล้ว ไม่ต้องเด้งซ้ำที่มุมจอ */
                     if (!document.hidden && document.hasFocus()) {
+                        return;
+                    }
+                    /* อยู่แท็บอื่น : ชื่อแท็บกะพริบ (ใช้ได้แม้ไม่ได้อนุญาตป๊อปอัป) */
+                    startTitleFlash(String(data.title || 'การแจ้งเตือนใหม่'));
+                    if (notiPermState() !== 'granted') {
                         return;
                     }
                     try {
