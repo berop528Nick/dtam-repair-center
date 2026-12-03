@@ -284,6 +284,67 @@
                 return false;
             }
 
+            function notiPermState() {
+                if (!('Notification' in window)) {
+                    return 'unsupported';
+                }
+                return Notification.permission || 'default';
+            }
+
+            function handleNoti(data, source, origin) {
+                var reply = function (msg) {
+                    try {
+                        source.postMessage(msg, origin);
+                    } catch (e) { }
+                };
+
+                if (data.type === 'hello') {
+                    reply({ dtam: 'noti', type: 'perm', state: notiPermState() });
+                    return;
+                }
+
+                if (data.type === 'ask') {
+                    if (notiPermState() !== 'default') {
+                        reply({ dtam: 'noti', type: 'perm', state: notiPermState() });
+                        return;
+                    }
+                    try {
+                        var asked = Notification.requestPermission(function (state) {
+                            reply({ dtam: 'noti', type: 'perm', state: state });
+                        });
+                        if (asked && typeof asked.then === 'function') {
+                            asked.then(function (state) {
+                                reply({ dtam: 'noti', type: 'perm', state: state });
+                            });
+                        }
+                    } catch (e) { }
+                    return;
+                }
+
+                if (data.type === 'show' && notiPermState() === 'granted') {
+                    /* ดูหน้านี้อยู่แล้ว = เห็นกล่องเด้งในหน้าเว็บแล้ว ไม่ต้องเด้งซ้ำที่มุมจอ */
+                    if (!document.hidden && document.hasFocus()) {
+                        return;
+                    }
+                    try {
+                        var n = new Notification(String(data.title || 'การแจ้งเตือน').slice(0, 120), {
+                            body: String(data.body || '').slice(0, 300),
+                            tag: String(data.tag || '').slice(0, 120) || undefined,
+                            lang: 'th'
+                        });
+                        n.onclick = function () {
+                            try {
+                                window.focus();
+                            } catch (e) { }
+                            n.close();
+                            if (/^RQ\d{4}-[A-Z0-9]{6}$/.test(String(data.no || ''))) {
+                                reply({ dtam: 'noti', type: 'open', no: String(data.no) });
+                            }
+                        };
+                    } catch (e) { }
+                }
+            }
+
             window.addEventListener('message', function (event) {
                 var data = event.data;
 
@@ -300,6 +361,13 @@
                             event.source.postMessage({ dtam: 'device', type: 'map', map: readDevices() }, event.origin);
                         } catch (e) { }
                     }
+                    return;
+                }
+
+                /* ป๊อปอัปแจ้งเตือน Windows : เว็บแอปอยู่ใน iframe ของ Google ขอสิทธิ์แจ้งเตือนเองไม่ได้
+                   หน้านี้ (หน้าบนสุด) จึงเป็นคนขอสิทธิ์และแสดงแทน */
+                if (data && data.dtam === 'noti') {
+                    handleNoti(data, event.source, event.origin);
                     return;
                 }
 
