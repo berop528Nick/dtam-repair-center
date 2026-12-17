@@ -93,62 +93,50 @@
             animation: drift 11s ease-in-out infinite alternate-reverse;
         }
 
+        /* ขนาด/ตำแหน่ง/หน้าตาเท่ากับตัวโหลดในระบบ (.page-loader-ring ใน Styles.html) ทุกพิกเซล
+           ตอนส่งต่อ (หน้ากากจางออก + ระบบโชว์ตัวโหลดของตัวเอง) จะได้เห็นเป็นตัวเดียวกัน ไม่ซ้อนเหลื่อม
+           ระบบวางกลางที่ : แนวตั้ง 50% + ครึ่งความสูงแถบหัว / แนวนอน กลางพื้นที่ขวาเมนูข้าง (--left) */
         .loader {
-            position: relative;
+            position: absolute;
             z-index: 1;
-            width: 112px;
-            height: 112px;
+            top: calc(50% + var(--head, 0px) / 2);
+            left: calc(var(--left, 0px) + (100% - var(--left, 0px) - var(--sb, 0px)) / 2);
+            width: 84px;
+            height: 84px;
+            margin: -42px 0 0 -42px;
             border-radius: 50%;
             background: #fff;
-            box-shadow: 0 18px 44px rgba(12, 61, 37, 0.18), 0 2px 6px rgba(12, 61, 37, 0.08);
-            animation: float 2.6s ease-in-out infinite;
+            box-shadow: 0 14px 34px rgba(12, 61, 37, 0.16), 0 2px 6px rgba(12, 61, 37, 0.08);
         }
 
         /* วงแหวนแบบหางไล่สี (conic-gradient + mask เจาะกลาง) */
         .arc {
             position: absolute;
             border-radius: 50%;
-            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
-            mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
         }
 
         .arc-out {
-            inset: 8px;
+            inset: 6px;
             background: conic-gradient(from 0deg, rgba(26, 122, 68, 0) 0deg, rgba(26, 122, 68, 0.25) 90deg, #1a7a44 300deg, #2fb36a 360deg);
             animation: spin 1.1s linear infinite;
         }
 
         .arc-in {
-            inset: 17px;
+            inset: 13px;
             background: conic-gradient(from 180deg, rgba(240, 177, 0, 0) 0deg, rgba(240, 177, 0, 0.3) 120deg, #f0b100 330deg, #ffc52f 360deg);
             animation: spin 1.6s linear infinite reverse;
         }
-
-        /* หัววงแหวน : จุดกลมสว่างที่ปลายหาง */
-        .arc-out::after,
-        .arc-in::after {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 50%;
-            width: 5px;
-            height: 5px;
-            margin-left: -2.5px;
-            border-radius: 50%;
-        }
-
-        .arc-out::after { background: #2fb36a; }
-        .arc-in::after { background: #ffc52f; }
 
         .logo {
             position: absolute;
             top: 50%;
             left: 50%;
-            width: 40px;
-            height: 34px;
-            margin: -17px 0 0 -20px;
+            width: 30px;
+            height: 26px;
+            margin: -13px 0 0 -15px;
             overflow: visible;
-            animation: beat 1.4s ease-in-out infinite;
         }
 
         /* เฟืองบนจอหมุนรอบแกนตัวเอง (fill-box = กรอบของเฟือง → center = แกนเฟือง) */
@@ -158,19 +146,27 @@
             animation: spin 2.4s linear infinite;
         }
 
-        .splash-text {
-            position: relative;
+        .splash-text,
+        .splash-sub {
+            position: absolute;
             z-index: 1;
-            margin: 22px 0 0;
-            color: #145c34;
-            font-size: 0.95rem;
-            font-weight: 500;
-            letter-spacing: 0.01em;
+            left: calc(var(--left, 0px) + (100% - var(--left, 0px) - var(--sb, 0px)) / 2);
+            margin: 0;
+            white-space: nowrap;
             text-align: center;
+            transform: translateX(-50%);
+        }
+
+        /* ใต้การ์ด 12px เท่ากับข้อความ "กำลังโหลด…" ของระบบ */
+        .splash-text {
+            top: calc(50% + var(--head, 0px) / 2 + 42px + 12px);
+            color: #145c34;
+            font-size: 0.875rem;
+            font-weight: 600;
+            letter-spacing: 0.02em;
         }
 
         /* แสงทองวิ่งผ่านตัวอักษร + จุดเด้งทีละจุด (แบบเดียวกับตัวโหลดในระบบ) */
-        .splash-text { font-weight: 600; }
 
         .splash-text .shine {
             background: linear-gradient(100deg, #145c34 0%, #145c34 35%, #e0a400 50%, #145c34 65%, #145c34 100%);
@@ -194,10 +190,9 @@
         @keyframes shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
         .splash-sub {
-            position: relative;
-            z-index: 1;
-            min-height: 1.4em;
-            margin: 6px 16px 0;
+            top: calc(50% + var(--head, 0px) / 2 + 42px + 40px);
+            max-width: calc(100% - 32px);
+            white-space: normal;
             color: #6b8075;
             font-size: 0.8rem;
             text-align: center;
@@ -208,8 +203,6 @@
         .splash-sub.is-on { opacity: 1; }
 
         @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-        @keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
         @keyframes hop { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
         @keyframes drift { to { transform: translate(40px, -30px) scale(1.12); } }
 
@@ -608,6 +601,17 @@
                     head = 61;
                 }
                 splash.style.setProperty('--head', head + 'px');
+                /* หน้าเจ้าหน้าที่จอกว้าง : ระบบวางตัวโหลดกลางพื้นที่ขวาเมนูข้าง (--sidebar-width 250px, ≥901px) */
+                splash.style.setProperty('--left', (readSession() && window.matchMedia('(min-width: 901px)').matches) ? '250px' : '0px');
+                /* หน้าในระบบยาวกว่าจอ → มีแถบเลื่อนขวา กลางจอของระบบจึงเยื้องซ้ายครึ่งความกว้างแถบเลื่อน
+                   วัดความกว้างแถบเลื่อนของเบราว์เซอร์นี้ (มือถือ/แถบเลื่อนแบบลอย = 0) */
+                try {
+                    var probe = document.createElement('div');
+                    probe.style.cssText = 'position:absolute;top:-999px;width:100px;height:100px;overflow:scroll';
+                    document.body.appendChild(probe);
+                    splash.style.setProperty('--sb', (probe.offsetWidth - probe.clientWidth) + 'px');
+                    document.body.removeChild(probe);
+                } catch (e) { }
             }
 
             alignSplash();
