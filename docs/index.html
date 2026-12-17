@@ -414,6 +414,13 @@
                     return;
                 }
 
+                /* ข้อความใดก็ได้จากเว็บแอปของเรา = ระบบโหลดขึ้นแล้ว → ซ่อนหน้ารอ + ปุ่ม "เปิดในแท็บใหม่" */
+                if (data && typeof data.dtam === 'string') {
+                    ready = true;
+                    hideSplash();
+                    hideFallback();
+                }
+
                 /* บัตรประจำเครื่อง : เก็บ / ตอบกลับให้หน้า login ใน iframe */
                 if (data && data.dtam === 'device') {
                     if (data.type === 'save') {
@@ -438,7 +445,9 @@
                 }
 
                 if (data.type === 'ready') {
+                    ready = true;
                     hideSplash();
+                    hideFallback();
                     return;
                 }
 
@@ -474,6 +483,7 @@
             window.addEventListener('resize', alignSplash);
 
             var loaded = false;
+            var ready = false;
 
             /* ลิงก์ตรงไปหน้าติดตามสถานะ (เช่น ลิงก์ในอีเมลแจ้งงานเสร็จ) : ?page=track&no=RQ2611-ABC123
                ส่งต่อเข้า iframe — รับเฉพาะเลขที่ใบแจ้งรูปแบบของระบบ */
@@ -501,8 +511,17 @@
                 splash.classList.add('is-hidden');
             }
 
+            /* ปุ่ม "เปิดในแท็บใหม่" = ทางหนีตอน iframe โหลดไม่ขึ้น
+               17 ธ.ค. 2026 : เดิมโผล่หลัง 8 วิแล้วค้างตลอด แม้ระบบโหลดเสร็จทีหลัง (Apps Script ตื่นช้า)
+               → รอ 15 วิ + ซ่อนเองเมื่อเว็บแอปส่ง ready หรือ iframe โหลดสำเร็จ */
             function showFallback() {
-                openApp.classList.add('is-shown');
+                if (!ready) {
+                    openApp.classList.add('is-shown');
+                }
+            }
+
+            function hideFallback() {
+                openApp.classList.remove('is-shown');
             }
 
             frame.addEventListener('load', function () {
@@ -519,19 +538,20 @@
                         inner = 0;
                     }
 
-                    if (!inner) {
+                    if (inner) {
+                        hideFallback();
+                    } else {
                         showFallback();
                     }
                 }, 1200);
             });
 
             window.setTimeout(function () {
-                hideSplash();
-
-                if (!loaded) {
+                if (!loaded && !ready) {
+                    hideSplash();
                     showFallback();
                 }
-            }, 8000);
+            }, 15000);
         })();
     </script>
 </body>
